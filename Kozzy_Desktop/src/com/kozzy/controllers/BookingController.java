@@ -11,142 +11,130 @@ import com.kozzy.models.Booking;
 import com.kozzy.models.Kamar;
 import com.kozzy.models.MetodePembayaran;
 import com.kozzy.models.Pengguna;
-import com.kozzy.services.BookingService;
 
-import java.sql.Date;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /**
- * BookingController: Menangani seluruh logika proses pemesanan/sewa kamar kos.
- * Mencakup validasi kelayakan sewa, kalkulasi total tarif, pengajuan sewa baru,
- * serta penelusuran sewa aktif dan riwayat pemesanan penyewa.
- * Memisahkan logika proses booking dari class tampilan (View).
+ * BookingController: Mengelola logika pemesanan, pembatalan, validasi gender/data diri, dan riwayat sewa.
  */
 public class BookingController {
+    public static final int MIN_DURASI_BULAN = 1;
+    public static final int MAX_DURASI_BULAN = 24;
 
     private final IBookingDAO bookingDAO;
     private final IKamarDAO kamarDAO;
     private final IMetodeDAO metodeDAO;
-    private final BookingService bookingService;
 
     public BookingController() {
         this.bookingDAO = new BookingDAOImpl();
         this.kamarDAO = new KamarDAOImpl();
         this.metodeDAO = new MetodeDAOImpl();
-        this.bookingService = new BookingService();
     }
 
-    public BookingController(IBookingDAO bookingDAO, IKamarDAO kamarDAO, IMetodeDAO metodeDAO, BookingService bookingService) {
-        this.bookingDAO = bookingDAO;
-        this.kamarDAO = kamarDAO;
-        this.metodeDAO = metodeDAO;
-        this.bookingService = bookingService;
-    }
-
-    /**
-     * Memeriksa dan memperbarui masa sewa yang telah kedaluwarsa.
-     */
     public void cekMasaSewa() {
-        bookingService.cekMasaSewa();
+        kamarDAO.updateExpiredRooms();
+        bookingDAO.expireOldPendingBookings();
     }
 
-    /**
-     * Mengambil seluruh daftar metode pembayaran aktif.
-     */
     public List<MetodePembayaran> getAllPaymentMethods() {
         return metodeDAO.getAllMetode();
     }
 
-    /**
-     * Memvalidasi apakah seorang pengguna berhak melakukan booking kamar.
-     */
-    public boolean canUserBook(Pengguna user, Kamar kamar, StringBuilder outReason) {
-        if (user == null) {
-            if (outReason != null) {
-                outReason.append("Silakan masuk ke akun pencari terlebih dahulu untuk memesan kamar.");
-            }
-            return false;
-        }
-
-        if (user.isAdmin()) {
-            if (outReason != null) {
-                outReason.append("Akun pengelola/admin tidak dapat memesan kamar kos.");
-            }
-            return false;
-        }
-
-        if (kamar == null || !"tersedia".equalsIgnoreCase(kamar.getStatus())) {
-            if (outReason != null) {
-                outReason.append("Kamar ini sedang tidak tersedia untuk dipesan.");
-            }
-            return false;
-        }
-
-        return true;
-    }
-
-    /**
-     * Menghitung total biaya sewa berdasarkan tarif kamar dan durasi bulan.
-     */
     public int hitungTotalBiaya(Kamar kamar, int durasiBulan) {
         if (kamar == null || durasiBulan <= 0) return 0;
         return kamar.getHarga() * durasiBulan;
     }
 
-    /**
-     * Memproses pengajuan sewa kamar baru.
-     */
-    public String submitBooking(Pengguna user, Kamar kamar, Date tanggalMulai, int durasi, int idMetode, String pathBukti) {
-        if (user == null || kamar == null || tanggalMulai == null || durasi <= 0) return "Data pemesanan tidak lengkap.";
-        Booking b = new Booking();
-        b.setIdPengguna(user.getIdPengguna());
-        b.setKodeKamar(kamar.getKodeKamar());
-        b.setTanggalMulai(tanggalMulai);
-        b.setDurasi(durasi);
-        b.setIdMetode(idMetode);
-        return bookingService.ajukanBooking(b, pathBukti);
-    }
-
-    /**
-     * Mengambil daftar seluruh riwayat booking milik pengguna tertentu.
-     */
     public List<Booking> getUserBookings(int idPengguna) {
         return bookingDAO.getByPengguna(idPengguna);
     }
 
+    public Booking getSewaBerjalan(int idPengguna) {
+        return bookingDAO.getSewaBerjalan(idPengguna);
+    }
+
+    public boolean hasActiveBooking(int idPengguna) {
+        return bookingDAO.hasActiveBooking(idPengguna);
+    }
+
     /**
-     * Mencari pemesanan yang sedang berstatus aktif berjalan untuk pengguna tertentu.
+     * Validasi kelayakan booking persis seperti Kozzy_PHP/booking.php.
      */
-    public Booking getActiveRental(int idPengguna) {
-        List<Booking> list = bookingDAO.getByPengguna(idPengguna);
-        for (Booking b : list) {
-            if ("approved".equalsIgnoreCase(b.getStatus()) || "disetujui".equalsIgnoreCase(b.getStatus())) {
-                return b;
-            }
+    public String validasiKelayakanBooking(Pengguna user, Kamar kamar) {
+        if (user == null) {
+            return "Silakan masuk ke akun pencari kos terlebih dahulu.";
+        }
+        if (!user.bisaBooking()) {
+            return "Akun admin hanya dapat meninjau detail kamar dan mengelola verifikasi.";
+        }
+        if (!user.isDataDiriLengkap()) {
+            return "LENGKAPI_DATA_DIRI";
+        }
+        String tipeSesuai = user.getTipeKosSesuai();
+        if (tipeSesuai != null && kamar != null && !tipeSesuai.equalsIgnoreCase(kamar.getTipe())) {
+            return "Kamar ini khusus Kos " + capitalize(kamar.getTipe()) + ". Akunmu terdaftar sebagai "
+                    + user.getLabelJenisKelamin() + ", sehingga hanya bisa memesan Kos " + capitalize(tipeSesuai) + ".";
+        }
+        if (bookingDAO.hasActiveBooking(user.getIdPengguna())) {
+            return "Kamu sudah memiliki pengajuan atau sewa aktif. Satu akun hanya bisa menyewa satu kamar.";
+        }
+        if (kamar == null || !"tersedia".equalsIgnoreCase(kamar.getStatus())) {
+            return "Kamar ini sedang tidak tersedia untuk dipesan.";
+        }
+        if (bookingDAO.hasPendingBookingForRoom(kamar.getKodeKamar())) {
+            return "Ada pengajuan lain yang sedang menunggu verifikasi admin untuk kamar ini.";
         }
         return null;
     }
 
-    /**
-     * Mencari data kamar untuk booking tertentu.
-     */
-    public Kamar getKamarByKode(String kodeKamar) {
-        return kamarDAO.getByKode(kodeKamar);
+    public String ajukanBooking(Pengguna user, Kamar kamar, Booking booking, String proofFilePath, boolean setujuSyarat) {
+        String layakErr = validasiKelayakanBooking(user, kamar);
+        if (layakErr != null) {
+            return "LENGKAPI_DATA_DIRI".equals(layakErr)
+                    ? "Lengkapi data diri terlebih dahulu (jenis kelamin, asal daerah, dan kontak wali) di halaman Profil."
+                    : layakErr;
+        }
+        if (booking == null || booking.getTanggalMulai() == null) {
+            return "Tanggal mulai sewa wajib diisi.";
+        }
+        if (booking.getTanggalMulai().toLocalDate().isBefore(LocalDate.now())) {
+            return "Pilih tanggal mulai sewa yang valid (minimal hari ini).";
+        }
+        if (booking.getDurasi() < MIN_DURASI_BULAN || booking.getDurasi() > MAX_DURASI_BULAN) {
+            return "Durasi sewa harus antara " + MIN_DURASI_BULAN + " dan " + MAX_DURASI_BULAN + " bulan.";
+        }
+        if (booking.getIdMetode() <= 0) {
+            return "Pilih cara pembayaran terlebih dahulu.";
+        }
+        if (!setujuSyarat) {
+            return "Kamu harus menyetujui syarat & ketentuan sewa.";
+        }
+
+        String idBooking;
+        do {
+            idBooking = "KZ-" + UUID.randomUUID().toString().replace("-", "").substring(0, 4).toUpperCase();
+        } while (bookingDAO.idBookingExists(idBooking));
+        booking.setIdBooking(idBooking);
+
+        if (bookingDAO.createBooking(booking, proofFilePath)) {
+            return null;
+        }
+        return "Gagal memproses pengajuan booking ke basis data.";
     }
 
-    /**
-     * Memproses pengajuan booking lengkap dengan pembuatan ID booking dan validasi.
-     */
-    public String ajukanBooking(Booking booking, String proofFilePath) {
-        return bookingService.ajukanBooking(booking, proofFilePath);
+    public boolean batalkanBooking(String idBooking, int idPengguna) {
+        if (idBooking == null || idBooking.trim().isEmpty()) return false;
+        return bookingDAO.cancelBooking(idBooking.trim(), idPengguna);
     }
 
-    /**
-     * Memeriksa status konektivitas basis data MySQL.
-     */
     public boolean isDatabaseConnected() {
         return DatabaseConnection.checkConnection();
+    }
+
+    private String capitalize(String s) {
+        if (s == null || s.isEmpty()) return "";
+        return s.substring(0, 1).toUpperCase() + s.substring(1).toLowerCase();
     }
 }

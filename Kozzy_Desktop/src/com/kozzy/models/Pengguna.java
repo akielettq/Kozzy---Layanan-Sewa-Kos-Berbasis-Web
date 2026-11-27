@@ -1,16 +1,23 @@
 package com.kozzy.models;
 
 /**
- * Superclass abstrak Pengguna merepresentasikan konsep Enkapsulasi,
- * Pewarisan (Inheritance), dan Polimorfisme pada PBO.
+ * Superclass abstrak Pengguna: menerapkan Enkapsulasi, Pewarisan, dan Polimorfisme PBO.
  */
 public abstract class Pengguna {
-    protected int idPengguna;
-    protected String nama;
-    protected String email;
-    protected String password;
-    protected String noTelepon;
-    protected String peran; // "admin" atau "pencari"
+    private int idPengguna;
+    private String nama;
+    private String email;
+    private String password;
+    private String noTelepon;
+    private String peran; // "admin" atau "pencari"
+
+    // Data diri & wali (sesuai skema kozzy_db.sql / Kozzy_PHP)
+    private String jenisKelamin;    // "L" atau "P"
+    private String asalDaerah;
+    private String statusPenghuni;  // "mahasiswa", "pekerja", "lainnya"
+    private String instansi;
+    private String namaWali;
+    private String noHpWali;
 
     public Pengguna() {}
 
@@ -23,11 +30,34 @@ public abstract class Pengguna {
         this.peran = peran;
     }
 
-    // Metode abstrak untuk polimorfisme perilaku antar peran
     public abstract boolean bisaBooking();
     public abstract String getRoleDisplayName();
 
-    // Getters dan Setters (Enkapsulasi)
+    public boolean isDataDiriLengkap() {
+        return jenisKelamin != null && !jenisKelamin.trim().isEmpty()
+                && asalDaerah != null && !asalDaerah.trim().isEmpty()
+                && noHpWali != null && !noHpWali.trim().isEmpty();
+    }
+
+    public String getTipeKosSesuai() {
+        if ("L".equalsIgnoreCase(jenisKelamin)) return "putra";
+        if ("P".equalsIgnoreCase(jenisKelamin)) return "putri";
+        return null;
+    }
+
+    public String getLabelJenisKelamin() {
+        if ("L".equalsIgnoreCase(jenisKelamin)) return "Laki-laki";
+        if ("P".equalsIgnoreCase(jenisKelamin)) return "Perempuan";
+        return "—";
+    }
+
+    public String getLabelStatusPenghuni() {
+        if ("mahasiswa".equalsIgnoreCase(statusPenghuni)) return "Mahasiswa";
+        if ("pekerja".equalsIgnoreCase(statusPenghuni)) return "Pekerja";
+        if ("lainnya".equalsIgnoreCase(statusPenghuni)) return "Lainnya";
+        return "—";
+    }
+
     public int getIdPengguna() { return idPengguna; }
     public void setIdPengguna(int idPengguna) { this.idPengguna = idPengguna; }
 
@@ -45,6 +75,24 @@ public abstract class Pengguna {
 
     public String getPeran() { return peran; }
     public void setPeran(String peran) { this.peran = peran; }
+
+    public String getJenisKelamin() { return jenisKelamin; }
+    public void setJenisKelamin(String jenisKelamin) { this.jenisKelamin = jenisKelamin; }
+
+    public String getAsalDaerah() { return asalDaerah; }
+    public void setAsalDaerah(String asalDaerah) { this.asalDaerah = asalDaerah; }
+
+    public String getStatusPenghuni() { return statusPenghuni; }
+    public void setStatusPenghuni(String statusPenghuni) { this.statusPenghuni = statusPenghuni; }
+
+    public String getInstansi() { return instansi; }
+    public void setInstansi(String instansi) { this.instansi = instansi; }
+
+    public String getNamaWali() { return namaWali; }
+    public void setNamaWali(String namaWali) { this.namaWali = namaWali; }
+
+    public String getNoHpWali() { return noHpWali; }
+    public void setNoHpWali(String noHpWali) { this.noHpWali = noHpWali; }
 
     public boolean isAdmin() {
         return "admin".equalsIgnoreCase(this.peran);

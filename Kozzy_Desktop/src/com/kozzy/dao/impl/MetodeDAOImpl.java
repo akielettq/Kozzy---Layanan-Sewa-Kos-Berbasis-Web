@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * MetodeDAOImpl: Mengelola data opsi Metode Pembayaran dari database MySQL (kozzy_db).
+ * MetodeDAOImpl: Mengelola data Metode Pembayaran berkategori (bank, ewallet, qris).
  */
 public class MetodeDAOImpl implements IMetodeDAO {
     private final DatabaseConnection db = DatabaseConnection.getInstance();
@@ -23,20 +23,28 @@ public class MetodeDAOImpl implements IMetodeDAO {
         if (db.isConnected()) {
             List<MetodePembayaran> list = new ArrayList<>();
             String sql = "SELECT * FROM metode_pembayaran ORDER BY id_metode ASC";
-            try (Connection conn = db.getConnection();
-                 Statement stmt = conn.createStatement();
-                 ResultSet rs = stmt.executeQuery(sql)) {
-                while (rs.next()) {
-                    list.add(new MetodePembayaran(
-                            rs.getInt("id_metode"),
-                            rs.getString("nama_metode"),
-                            rs.getString("nomor_tujuan")
-                    ));
+            try {
+                Connection conn = db.getConnection();
+                try (Statement stmt = conn.createStatement();
+                     ResultSet rs = stmt.executeQuery(sql)) {
+                    while (rs.next()) {
+                        String kat = null;
+                        try {
+                            kat = rs.getString("kategori");
+                        } catch (SQLException ignored) {}
+                        list.add(new MetodePembayaran(
+                                rs.getInt("id_metode"),
+                                rs.getString("nama_metode"),
+                                rs.getString("nomor_tujuan"),
+                                kat
+                        ));
+                    }
                 }
-                if (!list.isEmpty()) {
-                    return list;
-                }
+                return list;
             } catch (SQLException e) {
+                if (e.getSQLState() != null && e.getSQLState().startsWith("08")) {
+                    db.markDisconnected(e.getMessage());
+                }
                 System.err.println("[MetodeDAO] Galat SQL getAllMetode: " + e.getMessage());
             }
         }

@@ -4,10 +4,11 @@ setlocal EnableDelayedExpansion
 cd /d "%~dp0"
 
 echo ========================================================
-echo   Mengompilasi Kozzy Desktop GUI (PBO Workstation)
+echo   Mengompilasi Kozzy Desktop GUI (PBO)
 echo ========================================================
 
-if not exist "bin" mkdir "bin"
+if exist "bin" rmdir /s /q "bin"
+mkdir "bin"
 
 if exist sources.txt del sources.txt
 
@@ -17,7 +18,7 @@ for /r "src" %%F in (*.java) do (
     echo "!file!" >> sources.txt
 )
 
-javac -encoding UTF-8 -cp "lib/*;bin" -d bin @sources.txt
+javac -encoding UTF-8 -Xlint:unchecked -cp "lib/*" -d bin @sources.txt
 
 if errorlevel 1 (
     echo [GALAT] Kompilasi gagal.

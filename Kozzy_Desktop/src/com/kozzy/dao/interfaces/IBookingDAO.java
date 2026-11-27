@@ -10,7 +10,11 @@ public interface IBookingDAO {
     boolean approveBooking(String idBooking, int idAdmin);
     boolean approveBooking(String idBooking, String catatan, int idAdmin);
     boolean rejectBooking(String idBooking, String alasan, int idAdmin);
+    boolean cancelBooking(String idBooking, int idPengguna);
+    int expireOldPendingBookings();
     boolean hasActiveBooking(int idPengguna);
     boolean hasPendingBookingForRoom(String kodeKamar);
+    Booking getSewaBerjalan(int idPengguna);
     Booking getById(String idBooking);
+    boolean idBookingExists(String idBooking);
 }

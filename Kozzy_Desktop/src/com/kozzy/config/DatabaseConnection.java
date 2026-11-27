@@ -5,20 +5,22 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 
 /**
- * DatabaseConnection: Kelas Singleton JDBC untuk koneksi ke database MySQL (kozzy_db).
- * Didesain simpel, jelas, dan mudah dipahami untuk mahasiswa dalam tugas/ujian PBO.
+ * DatabaseConnection: Singleton koneksi JDBC ke MySQL (kozzy_db).
+ * Menggunakan satu koneksi bersama agar query cepat dan tidak membebani UI.
  */
 public class DatabaseConnection {
     private static DatabaseConnection instance;
 
-    // Parameter koneksi MySQL (Port standar XAMPP 3306, user: root, password: "")
     public static final String DB_NAME = "kozzy_db";
-    private static final String URL = "jdbc:mysql://localhost:3306/" + DB_NAME + "?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Jakarta&connectTimeout=1200&socketTimeout=2000";
+    private static final String URL = "jdbc:mysql://127.0.0.1:3306/" + DB_NAME
+            + "?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Jakarta"
+            + "&connectTimeout=400&socketTimeout=1500";
     private static final String USER = "root";
     private static final String PASS = "";
 
-    private Boolean connectedCache = null;
-    private long lastCheckTime = 0;
+    private Connection sharedConnection;
+    private boolean checkedOnce = false;
+    private boolean connected = false;
     private String lastErrorMessage = "";
 
     static {
@@ -31,9 +33,6 @@ public class DatabaseConnection {
 
     private DatabaseConnection() {}
 
-    /**
-     * Singleton Pattern: Mengambil objek tunggal DatabaseConnection
-     */
     public static synchronized DatabaseConnection getInstance() {
         if (instance == null) {
             instance = new DatabaseConnection();
@@ -42,57 +41,74 @@ public class DatabaseConnection {
     }
 
     /**
-     * Membuka koneksi baru ke database MySQL
+     * Mengembalikan koneksi bersama yang masih aktif. Jangan ditutup oleh pemanggil.
      */
-    public Connection getConnection() throws SQLException {
-        return DriverManager.getConnection(URL, USER, PASS);
-    }
-
-    /**
-     * static helper agar kode pemanggil lebih ringkas jika diinginkan
-     */
-    public static Connection getStaticConnection() throws SQLException {
-        return getInstance().getConnection();
-    }
-
-    /**
-     * Memeriksa status koneksi ke MySQL.
-     * Menggunakan cache 5 detik agar respons UI tetap instan meski MySQL belum dinyalakan di XAMPP.
-     */
-    public boolean isConnected() {
-        return isConnected(false);
-    }
-
-    /**
-     * Memeriksa status koneksi ke MySQL dengan opsi paksa periksa ulang tanpa cache.
-     */
-    public boolean isConnected(boolean forceCheck) {
-        long now = System.currentTimeMillis();
-        if (!forceCheck && connectedCache != null && (now - lastCheckTime) < 5000) {
-            return connectedCache;
-        }
-
-        try (Connection conn = getConnection()) {
-            connectedCache = (conn != null && !conn.isClosed());
-            if (connectedCache) {
+    public synchronized Connection getConnection() throws SQLException {
+        if (sharedConnection == null || sharedConnection.isClosed()) {
+            try {
+                sharedConnection = DriverManager.getConnection(URL, USER, PASS);
+                connected = true;
+                checkedOnce = true;
                 lastErrorMessage = "";
-                System.out.println("[Database] Status: Terhubung ke MySQL (" + DB_NAME + ")");
+            } catch (SQLException e) {
+                markDisconnected(e.getMessage());
+                throw e;
             }
-        } catch (Exception e) {
-            connectedCache = false;
+        }
+        return sharedConnection;
+    }
+
+    public synchronized boolean isConnected() {
+        if (!checkedOnce) {
+            reconnect();
+        }
+        return connected;
+    }
+
+    /**
+     * Mencoba menghubungkan ulang ke MySQL secara eksplisit.
+     */
+    public synchronized boolean reconnect() {
+        closeQuietly();
+        checkedOnce = true;
+        try {
+            sharedConnection = DriverManager.getConnection(URL, USER, PASS);
+            connected = (sharedConnection != null && !sharedConnection.isClosed());
+            if (connected) {
+                lastErrorMessage = "";
+            }
+        } catch (SQLException e) {
+            connected = false;
             lastErrorMessage = e.getMessage();
         }
+        return connected;
+    }
 
-        lastCheckTime = now;
-        return connectedCache;
+    public synchronized void markDisconnected(String reason) {
+        connected = false;
+        checkedOnce = true;
+        if (reason != null && !reason.isEmpty()) {
+            lastErrorMessage = reason;
+        }
+        closeQuietly();
+    }
+
+    private void closeQuietly() {
+        if (sharedConnection != null) {
+            try {
+                sharedConnection.close();
+            } catch (SQLException ignored) {
+            }
+            sharedConnection = null;
+        }
     }
 
     public static boolean checkConnection() {
-        return getInstance().isConnected(false);
+        return getInstance().isConnected();
     }
 
     public static boolean checkConnection(boolean force) {
-        return getInstance().isConnected(force);
+        return force ? getInstance().reconnect() : getInstance().isConnected();
     }
 
     public String getLastErrorMessage() {

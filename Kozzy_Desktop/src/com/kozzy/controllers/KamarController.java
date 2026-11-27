@@ -2,55 +2,81 @@ package com.kozzy.controllers;
 
 import com.kozzy.dao.impl.KamarDAOImpl;
 import com.kozzy.dao.interfaces.IKamarDAO;
+import com.kozzy.models.Fasilitas;
 import com.kozzy.models.Kamar;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
- * KamarController: Menangani logika proses dan manipulasi data kamar kos.
- * Memisahkan pemrosesan filter, pencarian, dan pengambilan data kamar dari class tampilan (View).
+ * KamarController: Mengelola pengambilan, filter tipe/status, pencarian, dan pengurutan 40 kamar.
  */
 public class KamarController {
-
     private final IKamarDAO kamarDAO;
 
     public KamarController() {
         this.kamarDAO = new KamarDAOImpl();
     }
 
-    public KamarController(IKamarDAO kamarDAO) {
-        this.kamarDAO = kamarDAO;
+    public List<Kamar> getAllKamar() {
+        return kamarDAO.getAllKamar("semua");
     }
 
-    /**
-     * Mengambil daftar kamar berdasarkan filter kategori.
-     * Mendukung filter: "semua", "putra", "putri", dan "tersedia".
-     */
-    public List<Kamar> getKamarList(String filter) {
-        if (filter == null || filter.trim().isEmpty() || "semua".equalsIgnoreCase(filter)) {
-            return kamarDAO.getAllKamar("semua");
-        }
+    public List<Fasilitas> getAllFasilitas() {
+        return kamarDAO.getAllFasilitas();
+    }
 
-        if ("tersedia".equalsIgnoreCase(filter)) {
-            List<Kamar> all = kamarDAO.getAllKamar("semua");
-            List<Kamar> filtered = new ArrayList<>();
-            for (Kamar k : all) {
-                if ("tersedia".equalsIgnoreCase(k.getStatus())) {
-                    filtered.add(k);
+    public List<Kamar> filterAndSortKamar(List<Kamar> source, String tipeFilter,
+                                          boolean hanyaTersedia, String urut, String keyword) {
+        List<Kamar> result = new ArrayList<>();
+        if (source == null) return result;
+
+        String tipe = tipeFilter != null ? tipeFilter.trim().toLowerCase() : "semua";
+        String kw = keyword != null ? keyword.trim().toLowerCase() : "";
+
+        for (Kamar k : source) {
+            if (!"semua".equals(tipe) && (k.getTipe() == null || !k.getTipe().equalsIgnoreCase(tipe))) {
+                continue;
+            }
+            if (hanyaTersedia && !k.isTersedia()) {
+                continue;
+            }
+            if (!kw.isEmpty()) {
+                String kode = k.getKodeKamar() != null ? k.getKodeKamar().toLowerCase() : "";
+                String desk = k.getDeskripsi() != null ? k.getDeskripsi().toLowerCase() : "";
+                String fas = k.getFasilitasText().toLowerCase();
+                String tingkat = k.getTingkat().toLowerCase();
+                if (!kode.contains(kw) && !desk.contains(kw) && !fas.contains(kw) && !tingkat.contains(kw)) {
+                    continue;
                 }
             }
-            return filtered;
+            result.add(k);
         }
 
-        // Filter berdasarkan tipe: putra / putri
-        return kamarDAO.getAllKamar(filter.toLowerCase().trim());
+        String sortMode = urut != null ? urut.trim().toLowerCase() : "kode";
+        result.sort(Comparator.comparingInt(this::statusRank).thenComparing((a, b) -> {
+            if ("termurah".equals(sortMode)) {
+                int cmp = Integer.compare(a.getHarga(), b.getHarga());
+                if (cmp != 0) return cmp;
+            } else if ("termahal".equals(sortMode)) {
+                int cmp = Integer.compare(b.getHarga(), a.getHarga());
+                if (cmp != 0) return cmp;
+            }
+            return a.getKodeKamar().compareToIgnoreCase(b.getKodeKamar());
+        }));
+
+        return result;
     }
 
-    /**
-     * Mencari kamar spesifik berdasarkan kode kamar (misal: "A-01", "B-03").
-     */
-    public Kamar getKamarByKode(String kodeKamar) {
+    private int statusRank(Kamar k) {
+        if ("terisi".equalsIgnoreCase(k.getStatus())) return 3;
+        if ("pemeliharaan".equalsIgnoreCase(k.getStatus())) return 2;
+        if (k.isAdaPending()) return 1;
+        return 0;
+    }
+
+    public Kamar getByKode(String kodeKamar) {
         if (kodeKamar == null || kodeKamar.trim().isEmpty()) {
             return null;
         }

@@ -1,13 +1,12 @@
 package com.kozzy.models;
 
 /**
- * Subclass Admin: Mewarisi Pengguna dengan hak akses kelola dan verifikasi.
+ * Subclass Admin: mewarisi Pengguna dengan hak akses kelola kamar, keluhan, dan verifikasi booking.
  */
 public class Admin extends Pengguna {
 
     public Admin() {
-        super();
-        this.peran = "admin";
+        super(0, "", "", "", "", "admin");
     }
 
     public Admin(int idPengguna, String nama, String email, String password, String noTelepon) {

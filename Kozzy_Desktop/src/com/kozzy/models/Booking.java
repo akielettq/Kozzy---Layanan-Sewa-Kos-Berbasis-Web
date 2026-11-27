@@ -7,28 +7,38 @@ import java.time.LocalDate;
 import java.util.Locale;
 
 /**
- * Model Enkapsulasi untuk Entitas Booking dengan relasi bisnis.
+ * Model Enkapsulasi untuk Entitas Booking dengan relasi bisnis lengkap Kozzy_PHP.
  */
 public class Booking {
     private String idBooking;
     private Date tanggalMulai;
-    private int durasi; // dalam bulan
-    private String status; // "pending", "approved", "rejected"
+    private int durasi; // dalam bulan (1..24)
+    private String status; // "pending", "approved", "rejected", "cancelled", "expired"
     private String alasan;
     private int idPengguna;
     private String kodeKamar;
     private int idMetode;
     private Timestamp createdAt;
 
-    // Relasi tambahan untuk kenyamanan View (Join DB)
+    // Relasi tambahan untuk tampilan View
     private String namaPengguna;
     private String emailPengguna;
     private String noTeleponPengguna;
+    private String jenisKelaminPengguna;
+    private String asalDaerahPengguna;
+    private String statusPenghuniPengguna;
+    private String instansiPengguna;
+    private String namaWaliPengguna;
+    private String noHpWaliPengguna;
+
     private String tipeKamar;
     private int hargaKamar;
+    private String statusKamar;
+    private Date terisiHinggaKamar;
     private String namaMetode;
     private String nomorTujuan;
     private String fileBukti;
+    private long sisaMenitVerifikasi;
 
     public Booking() {}
 
@@ -50,7 +60,7 @@ public class Booking {
     }
 
     public String formatTotalBiaya() {
-        NumberFormat nf = NumberFormat.getCurrencyInstance(new Locale("id", "ID"));
+        NumberFormat nf = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("id-ID"));
         return nf.format(hitungTotalBiaya()).replace(",00", "");
     }
 
@@ -60,7 +70,28 @@ public class Booking {
         return Date.valueOf(local);
     }
 
-    // Getters dan Setters
+    public boolean isSedangBerjalan() {
+        if (!"approved".equalsIgnoreCase(status)) return false;
+        if (statusKamar != null && !"terisi".equalsIgnoreCase(statusKamar)) return false;
+        if (tanggalMulai == null) return false;
+        LocalDate today = LocalDate.now();
+        LocalDate start = tanggalMulai.toLocalDate();
+        LocalDate end = start.plusMonths(durasi);
+        return !today.isBefore(start) && !today.isAfter(end);
+    }
+
+    public String getLabelStatus() {
+        if (status == null) return "-";
+        switch (status.toLowerCase()) {
+            case "pending": return "Menunggu Verifikasi";
+            case "approved": return "Disetujui";
+            case "rejected": return "Ditolak";
+            case "cancelled": return "Dibatalkan";
+            case "expired": return "Kedaluwarsa";
+            default: return status;
+        }
+    }
+
     public String getIdBooking() { return idBooking; }
     public void setIdBooking(String idBooking) { this.idBooking = idBooking; }
 
@@ -97,11 +128,35 @@ public class Booking {
     public String getNoTeleponPengguna() { return noTeleponPengguna; }
     public void setNoTeleponPengguna(String noTeleponPengguna) { this.noTeleponPengguna = noTeleponPengguna; }
 
+    public String getJenisKelaminPengguna() { return jenisKelaminPengguna; }
+    public void setJenisKelaminPengguna(String jenisKelaminPengguna) { this.jenisKelaminPengguna = jenisKelaminPengguna; }
+
+    public String getAsalDaerahPengguna() { return asalDaerahPengguna; }
+    public void setAsalDaerahPengguna(String asalDaerahPengguna) { this.asalDaerahPengguna = asalDaerahPengguna; }
+
+    public String getStatusPenghuniPengguna() { return statusPenghuniPengguna; }
+    public void setStatusPenghuniPengguna(String statusPenghuniPengguna) { this.statusPenghuniPengguna = statusPenghuniPengguna; }
+
+    public String getInstansiPengguna() { return instansiPengguna; }
+    public void setInstansiPengguna(String instansiPengguna) { this.instansiPengguna = instansiPengguna; }
+
+    public String getNamaWaliPengguna() { return namaWaliPengguna; }
+    public void setNamaWaliPengguna(String namaWaliPengguna) { this.namaWaliPengguna = namaWaliPengguna; }
+
+    public String getNoHpWaliPengguna() { return noHpWaliPengguna; }
+    public void setNoHpWaliPengguna(String noHpWaliPengguna) { this.noHpWaliPengguna = noHpWaliPengguna; }
+
     public String getTipeKamar() { return tipeKamar; }
     public void setTipeKamar(String tipeKamar) { this.tipeKamar = tipeKamar; }
 
     public int getHargaKamar() { return hargaKamar; }
     public void setHargaKamar(int hargaKamar) { this.hargaKamar = hargaKamar; }
+
+    public String getStatusKamar() { return statusKamar; }
+    public void setStatusKamar(String statusKamar) { this.statusKamar = statusKamar; }
+
+    public Date getTerisiHinggaKamar() { return terisiHinggaKamar; }
+    public void setTerisiHinggaKamar(Date terisiHinggaKamar) { this.terisiHinggaKamar = terisiHinggaKamar; }
 
     public String getNamaMetode() { return namaMetode; }
     public void setNamaMetode(String namaMetode) { this.namaMetode = namaMetode; }
@@ -111,4 +166,7 @@ public class Booking {
 
     public String getFileBukti() { return fileBukti; }
     public void setFileBukti(String fileBukti) { this.fileBukti = fileBukti; }
+
+    public long getSisaMenitVerifikasi() { return sisaMenitVerifikasi; }
+    public void setSisaMenitVerifikasi(long sisaMenitVerifikasi) { this.sisaMenitVerifikasi = sisaMenitVerifikasi; }
 }

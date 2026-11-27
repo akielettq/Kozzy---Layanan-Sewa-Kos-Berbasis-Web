@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * VerifikasiDAOImpl: Mengambil data log audit verifikasi persetujuan/penolakan sewa dari MySQL (kozzy_db).
+ * VerifikasiDAOImpl: Mengambil log audit verifikasi admin dari MySQL (kozzy_db).
  */
 public class VerifikasiDAOImpl implements IVerifikasiDAO {
     private final DatabaseConnection db = DatabaseConnection.getInstance();
@@ -26,25 +26,27 @@ public class VerifikasiDAOImpl implements IVerifikasiDAO {
                          "FROM riwayat_verifikasi rv " +
                          "JOIN pengguna p ON rv.id_pengguna = p.id_pengguna " +
                          "ORDER BY rv.tanggal_keputusan DESC";
-
-            try (Connection conn = db.getConnection();
-                 PreparedStatement ps = conn.prepareStatement(sql);
-                 ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    list.add(new RiwayatVerifikasi(
-                        rs.getInt("id_riwayat"),
-                        rs.getString("keputusan"),
-                        rs.getTimestamp("tanggal_keputusan"),
-                        rs.getString("catatan"),
-                        rs.getInt("id_pengguna"),
-                        rs.getString("id_booking"),
-                        rs.getString("nama_admin")
-                    ));
+            try {
+                Connection conn = db.getConnection();
+                try (PreparedStatement ps = conn.prepareStatement(sql);
+                     ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        list.add(new RiwayatVerifikasi(
+                            rs.getInt("id_riwayat"),
+                            rs.getString("keputusan"),
+                            rs.getTimestamp("tanggal_keputusan"),
+                            rs.getString("catatan"),
+                            rs.getInt("id_pengguna"),
+                            rs.getString("id_booking"),
+                            rs.getString("nama_admin")
+                        ));
+                    }
                 }
-                if (!list.isEmpty()) {
-                    return list;
-                }
+                return list;
             } catch (SQLException e) {
+                if (e.getSQLState() != null && e.getSQLState().startsWith("08")) {
+                    db.markDisconnected(e.getMessage());
+                }
                 System.err.println("[VerifikasiDAO] Galat SQL getAllRiwayat: " + e.getMessage());
             }
         }
