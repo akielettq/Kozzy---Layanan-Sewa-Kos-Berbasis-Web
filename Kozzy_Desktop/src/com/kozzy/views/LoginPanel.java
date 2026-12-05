@@ -103,7 +103,7 @@ public class LoginPanel extends JPanel {
         p.add(btnMasuk);
         p.add(Box.createVerticalStrut(14));
 
-        JLabel lblLupa = new JLabel("Lupa password? Hubungi admin melalui WhatsApp 0896-6132-7050 untuk reset password sementara.");
+        JLabel lblLupa = new JLabel("<html>Lupa password? Hubungi admin melalui WhatsApp 0896-6132-7050<br>untuk reset password sementara.</html>");
         lblLupa.setFont(UITheme.FONT_SMALL);
         lblLupa.setForeground(UITheme.TEXT_MUTED);
         lblLupa.setAlignmentX(Component.LEFT_ALIGNMENT);

@@ -1,7 +1,24 @@
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
+SET FOREIGN_KEY_CHECKS = 0;
 START TRANSACTION;
 SET time_zone = "+00:00";
+
+/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
+/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
+/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
+/*!40101 SET NAMES utf8mb4 */;
+
+-- Hapus tabel lama (kalau ada) supaya bisa di-import berulang kali
+DROP TABLE IF EXISTS `riwayat_verifikasi`;
+DROP TABLE IF EXISTS `keluhan`;
+DROP TABLE IF EXISTS `fasilitas_kamar`;
+DROP TABLE IF EXISTS `bukti_pembayaran`;
+DROP TABLE IF EXISTS `booking`;
+DROP TABLE IF EXISTS `metode_pembayaran`;
+DROP TABLE IF EXISTS `fasilitas`;
+DROP TABLE IF EXISTS `kamar`;
+DROP TABLE IF EXISTS `pengguna`;
 
 CREATE TABLE `booking` (
   `id_booking` varchar(20) NOT NULL,
@@ -774,6 +791,8 @@ INSERT INTO `keluhan` (`id_keluhan`, `id_pengguna`, `kode_kamar`, `kategori`, `d
 (3, 12, 'B-03', 'air', 'Keran di kamar mandi bocor dan menetes terus.', NULL, 'selesai', 'Keran sudah diganti dan sudah dicek ulang.', '2026-11-03 08:20:00', '2026-11-04 14:30:00');
 
 COMMIT;
+
+SET FOREIGN_KEY_CHECKS = 1;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
 /*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
